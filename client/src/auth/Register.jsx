@@ -1,12 +1,24 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { useNavigate, Link, useSearchParams } from "react-router-dom";
 
-const API_BASE =
-  import.meta.env.VITE_API_BASE_URL
+function resolveApiBase() {
+  const raw = (
+    import.meta.env.VITE_API_BASE_URL ||
+    import.meta.env.VITE_API_URL ||
+    "http://localhost:5000/api"
+  )
+    .trim()
+    .replace(/\/+$/, "");
+
+  return /^https?:\/\//i.test(raw) ? raw : `https://${raw}`;
+}
+
+const API_BASE = resolveApiBase();
 
 export default function Register() {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
+  const redirectTimerRef = useRef(null);
 
   const [form, setForm] = useState({
     firstName: "",
@@ -30,6 +42,14 @@ export default function Register() {
       }));
     }
   }, [searchParams]);
+
+  useEffect(() => {
+    return () => {
+      if (redirectTimerRef.current) {
+        clearTimeout(redirectTimerRef.current);
+      }
+    };
+  }, []);
 
   const handleChange = (e) => {
     const { name, value } = e.target;
@@ -58,9 +78,7 @@ export default function Register() {
     }
 
     try {
-      const normalizedBase = API_BASE
-      // .replace(/\/+$/, "");
-      const res = await fetch(`${normalizedBase}/auth/register`, {
+      const res = await fetch(`${API_BASE}/auth/register`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(payload),
@@ -82,8 +100,8 @@ export default function Register() {
         : "";
       setSuccessMsg(`Registration successful.${refNotice} Redirecting to login...`);
 
-      setTimeout(() => {
-        navigate("/login");
+      redirectTimerRef.current = setTimeout(() => {
+        navigate("/login", { replace: true });
       }, 1500);
     } catch (err) {
       setError(err.message || "Registration failed");
@@ -119,6 +137,7 @@ export default function Register() {
             name="firstName"
             placeholder="First Name"
             required
+            autoComplete="given-name"
             value={form.firstName}
             className="border px-4 py-3 rounded focus:outline-none focus:ring-2 focus:ring-teal-500"
             onChange={handleChange}
@@ -127,6 +146,7 @@ export default function Register() {
             name="lastName"
             placeholder="Last Name"
             required
+            autoComplete="family-name"
             value={form.lastName}
             className="border px-4 py-3 rounded focus:outline-none focus:ring-2 focus:ring-teal-500"
             onChange={handleChange}
@@ -138,6 +158,7 @@ export default function Register() {
           type="email"
           placeholder="Email"
           required
+          autoComplete="email"
           value={form.email}
           className="border px-4 py-3 rounded w-full mb-4 focus:outline-none focus:ring-2 focus:ring-teal-500"
           onChange={handleChange}
@@ -149,6 +170,7 @@ export default function Register() {
           placeholder="Password (min 6 characters)"
           required
           minLength={6}
+          autoComplete="new-password"
           value={form.password}
           className="border px-4 py-3 rounded w-full mb-4 focus:outline-none focus:ring-2 focus:ring-teal-500"
           onChange={handleChange}
