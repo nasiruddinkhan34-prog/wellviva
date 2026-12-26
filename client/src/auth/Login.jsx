@@ -1,17 +1,24 @@
 import { useState } from "react";
-import { useNavigate, Link } from "react-router-dom";
+import { useNavigate, useLocation, Link } from "react-router-dom";
 
+function resolveApiBase() {
+  const raw = (
+    import.meta.env.VITE_API_BASE_URL ||
+    import.meta.env.VITE_API_URL ||
+    "http://localhost:5000/api"
+  )
+    .trim()
+    .replace(/\/+$/, "");
 
-const API_BASE = (
-  import.meta.env.VITE_API_BASE_URL
-  
-)
-// .replace(/\/+$/, "");
+  return /^https?:\/\//i.test(raw) ? raw : `https://${raw}`;
+}
 
+const API_BASE = resolveApiBase();
 const TWO_HOURS_MS = 2 * 60 * 60 * 1000;
 
 export default function Login() {
   const navigate = useNavigate();
+  const location = useLocation();
 
   const [form, setForm] = useState({
     email: "",
@@ -53,23 +60,30 @@ export default function Login() {
         throw new Error(data.message || `Login failed (${res.status})`);
       }
 
+      if (!data?.token || !data?.user) {
+        throw new Error("Invalid login response from server");
+      }
+
       // Clear any stale localStorage copy and use sessionStorage so closing the tab logs out
       localStorage.removeItem("token");
       localStorage.removeItem("user");
 
-      const expiresAt = data.expiresAt || Date.now() + TWO_HOURS_MS;
+      const now = Date.now();
+      const expiresAt = data.expiresAt || now + TWO_HOURS_MS;
       sessionStorage.setItem("token", data.token);
       sessionStorage.setItem("user", JSON.stringify(data.user));
       sessionStorage.setItem("expiresAt", String(expiresAt));
-      sessionStorage.setItem("lastActivity", String(Date.now()));
+      sessionStorage.setItem("lastActivity", String(now));
 
-      // Role-based redirect (supports both mlm_user and distributor)
-      if (data.user.role === "admin") {
-        navigate("/admin");
-      } else if (data.user.role === "mlm_user" || data.user.role === "distributor") {
-        navigate("/mlm");
+      const role = String(data.user.role || "").toLowerCase();
+      const from = location.state?.from;
+
+      if (role === "admin" || role === "super_admin") {
+        navigate("/admin", { replace: true });
+      } else if (role === "mlm_user" || role === "distributor") {
+        navigate(from && from !== "/admin" ? from : "/mlm", { replace: true });
       } else {
-        navigate("/");
+        navigate(from && from !== "/admin" ? from : "/", { replace: true });
       }
     } catch (err) {
       setError(err.message || "Login failed");
