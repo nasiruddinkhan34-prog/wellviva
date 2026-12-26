@@ -90,7 +90,7 @@ export default function Checkout() {
 
     setLoading(true);
     try {
-      const res = await fetch(`/payment/initiate`, {
+      const res = await fetch(`payment/initiate`, {
         method: "POST",
         headers: {
           "Content-Type": "application/json",

@@ -23,7 +23,7 @@ export default function ProductDetails() {
       try {
         setLoading(true);
         setError(null);
-        const res = await fetch(`/products/${slug}`);
+        const res = await fetch(`products/${slug}`);
         const json = await res.json();
 
         if (!active) return;
