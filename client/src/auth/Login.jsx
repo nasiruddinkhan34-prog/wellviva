@@ -5,7 +5,8 @@ import { useNavigate, Link } from "react-router-dom";
 const API_BASE = (
   import.meta.env.VITE_API_BASE_URL
   
-).replace(/\/+$/, "");
+)
+// .replace(/\/+$/, "");
 
 const TWO_HOURS_MS = 2 * 60 * 60 * 1000;
 

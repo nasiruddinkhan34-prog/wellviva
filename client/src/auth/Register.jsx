@@ -58,7 +58,8 @@ export default function Register() {
     }
 
     try {
-      const normalizedBase = API_BASE.replace(/\/+$/, "");
+      const normalizedBase = API_BASE
+      // .replace(/\/+$/, "");
       const res = await fetch(`${normalizedBase}/auth/register`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },

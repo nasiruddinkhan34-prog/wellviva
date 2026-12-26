@@ -5,7 +5,8 @@ import { getSession, clearSession } from "../utils/auth";
 
 const API_BASE = (
   import.meta.env.VITE_API_BASE_URL
-).replace(/\/+$/, "");
+)
+// .replace(/\/+$/, "");
 
 export default function Checkout() {
   const { cart } = useCart();
