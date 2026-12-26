@@ -75,10 +75,10 @@ export default function Home() {
     async function loadHomeData() {
       try {
         const [bannerRes, trendingRes, newRes, bestRes] = await Promise.allSettled([
-          fetchJson(`banners?placement=home_hero`),
-          fetchJson(`products?section=trending&limit=4`),
-          fetchJson(`products?section=new&limit=4`),
-          fetchJson(`products?section=most_purchased&limit=4`),
+          fetchJson(`${API_BASE}/banners?placement=home_hero`),
+          fetchJson(`${API_BASE}/products?section=trending&limit=4`),
+          fetchJson(`${API_BASE}/products?section=new&limit=4`),
+          fetchJson(`${API_BASE}/products?section=most_purchased&limit=4`),
         ]);
 
         if (!active) return;
