@@ -2,7 +2,7 @@ import { useState, useEffect } from "react";
 import { useParams, useLocation, useNavigate } from "react-router-dom";
 import { useCart } from "../context/CartContext";
 
-const API_BASE = import.meta.env.VITE_API_URL || "mywellviva.com/api";
+const API_BASE = import.meta.env.VITE_API_URL
 
 export default function ProductDetails() {
   const params = useParams();

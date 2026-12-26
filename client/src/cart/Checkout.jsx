@@ -4,9 +4,7 @@ import { useCart } from "../context/CartContext";
 import { getSession, clearSession } from "../utils/auth";
 
 const API_BASE = (
-  import.meta.env.VITE_API_BASE_URL ||
-  import.meta.env.VITE_API_URL ||
-  "mywellviva.com/api"
+  import.meta.env.VITE_API_BASE_URL
 ).replace(/\/+$/, "");
 
 export default function Checkout() {

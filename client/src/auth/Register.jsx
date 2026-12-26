@@ -2,9 +2,7 @@ import { useState, useEffect } from "react";
 import { useNavigate, Link, useSearchParams } from "react-router-dom";
 
 const API_BASE =
-  import.meta.env.VITE_API_BASE_URL ||
-  import.meta.env.VITE_API_URL ||
-  "mywellviva.com/api";
+  import.meta.env.VITE_API_BASE_URL
 
 export default function Register() {
   const navigate = useNavigate();

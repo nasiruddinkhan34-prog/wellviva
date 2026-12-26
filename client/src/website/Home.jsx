@@ -2,7 +2,7 @@ import { useState, useEffect } from "react";
 import { Link } from "react-router-dom";
 import ProductSection from "./ProductSection";
 
-const API_BASE = import.meta.env.VITE_API_URL || "mywellviva.com/api";
+const API_BASE = import.meta.env.VITE_API_URL
 
 const FALLBACK_SLIDES = [
   {
