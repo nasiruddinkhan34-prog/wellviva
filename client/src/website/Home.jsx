@@ -2,7 +2,19 @@ import { useState, useEffect } from "react";
 import { Link } from "react-router-dom";
 import ProductSection from "./ProductSection";
 
-const API_BASE = import.meta.env.VITE_API_URL
+function resolveApiBase() {
+  const raw = (
+    import.meta.env.VITE_API_BASE_URL ||
+    import.meta.env.VITE_API_URL ||
+    "http://localhost:5000/api"
+  )
+    .trim()
+    .replace(/\/+$/, "");
+
+  return /^https?:\/\//i.test(raw) ? raw : `https://${raw}`;
+}
+
+const API_BASE = resolveApiBase();
 
 const FALLBACK_SLIDES = [
   {
@@ -31,6 +43,11 @@ const FALLBACK_SLIDES = [
   },
 ];
 
+const PRODUCT_IMAGE_FALLBACKS = {
+  "herbal-tea": "/images/tea1.jpg",
+  "organic-honey": "/images/honey1.jpg",
+};
+
 async function fetchJson(url) {
   const res = await fetch(url);
   const contentType = res.headers.get("content-type") || "";
@@ -41,8 +58,19 @@ async function fetchJson(url) {
   return res.json();
 }
 
+function normalizeImageUrl(url, slug) {
+  const candidate = url || PRODUCT_IMAGE_FALLBACKS[slug] || "/main.png";
+  if (/^https?:\/\//i.test(candidate)) return candidate;
+  return candidate.startsWith("/") ? candidate : `/${candidate}`;
+}
+
 // Map backend DB fields -> the exact shape ProductSection & ProductCard expect
 function mapProduct(p) {
+  const primaryImage = normalizeImageUrl(p.primary_image, p.slug);
+  const gallery = Array.isArray(p.images) && p.images.length
+    ? p.images.map((img) => normalizeImageUrl(img, p.slug))
+    : [primaryImage];
+
   return {
     id: p.id,
     slug: p.slug,
@@ -53,8 +81,8 @@ function mapProduct(p) {
     stock: typeof p.stock === "number" ? p.stock : undefined,
     is_featured: Boolean(p.is_featured),
     home_section: p.home_section || "none",
-    primary_image: p.primary_image || null,
-    images: p.primary_image ? [p.primary_image] : [],
+    primary_image: primaryImage,
+    images: gallery,
     bv: Number(p.bv_points || 0),
     pv: Number(p.pv_points || 0),
     shortDescription: p.short_description || "",
@@ -75,10 +103,10 @@ export default function Home() {
     async function loadHomeData() {
       try {
         const [bannerRes, trendingRes, newRes, bestRes] = await Promise.allSettled([
-          fetchJson(`api/banners?placement=home_hero`),
-          fetchJson(`api/products?section=trending&limit=4`),
-          fetchJson(`api/products?section=new&limit=4`),
-          fetchJson(`api/products?section=most_purchased&limit=4`),
+          fetchJson(`${API_BASE}/banners?placement=home_hero`),
+          fetchJson(`${API_BASE}/products?section=trending&limit=4`),
+          fetchJson(`${API_BASE}/products?section=new&limit=4`),
+          fetchJson(`${API_BASE}/products?section=most_purchased&limit=4`),
         ]);
 
         if (!active) return;
@@ -141,7 +169,7 @@ export default function Home() {
           />
         </picture>
 
-        <div className="absolute inset-0 bg-black/40"></div>
+        <div className="absolute inset-0 bg-black/40" />
 
         <div className="relative max-w-7xl mx-auto px-6 py-32 text-center text-white">
           <h1 className="text-4xl md:text-6xl font-extrabold leading-tight">
@@ -152,7 +180,7 @@ export default function Home() {
             {slide.subtitle}
           </p>
 
-          <div className="mt-15 flex justify-center gap-6">
+          <div className="mt-12 flex justify-center gap-6">
             <Link
               to={slide.cta_link || "/shop"}
               className="bg-white text-teal-700 px-10 py-4 rounded-full font-semibold shadow-xl hover:scale-105 transition"
@@ -173,6 +201,8 @@ export default function Home() {
               {slides.map((_, i) => (
                 <button
                   key={i}
+                  type="button"
+                  aria-label={`Show slide ${i + 1}`}
                   onClick={() => setIndex(i)}
                   className={`w-3 h-3 rounded-full ${
                     index === i ? "bg-white" : "bg-white/40"
