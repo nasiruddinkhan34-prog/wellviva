@@ -3,8 +3,8 @@ import {
   registerUser,
   loginUser,
   getProfile,
+  logoutUser,
 } from "../controllers/authController.js";
-
 import { protect, adminOnly } from "../middleware/authMiddleware.js";
 
 const router = express.Router();
@@ -18,7 +18,11 @@ const router = express.Router();
  * @desc    Register website or MLM user
  * @access  Public
  */
-router.post("/register", registerUser);
+router.post("/register", (req, res, next) => {
+  // Prevent privilege escalation on public registration
+  delete req.body.role;
+  return registerUser(req, res, next);
+});
 
 /**
  * @route   POST /api/auth/login
@@ -37,6 +41,14 @@ router.post("/login", loginUser);
  * @access  Private
  */
 router.get("/me", protect, getProfile);
+router.get("/profile", protect, getProfile);
+
+/**
+ * @route   POST /api/auth/logout
+ * @desc    Logout user
+ * @access  Private
+ */
+router.post("/logout", protect, logoutUser);
 
 /* ======================================================
    ADMIN ONLY
@@ -44,9 +56,12 @@ router.get("/me", protect, getProfile);
 
 /**
  * @route   POST /api/auth/register-admin
- * @desc    Create admin (only admin can create admin)
+ * @desc    Create admin account (only admin can create admin)
  * @access  Admin
  */
-router.post("/register-admin", protect, adminOnly, registerUser);
+router.post("/register-admin", protect, adminOnly, async (req, res, next) => {
+  req.body.role = "admin";
+  return registerUser(req, res, next);
+});
 
 export default router;

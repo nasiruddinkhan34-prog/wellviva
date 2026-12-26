@@ -10,6 +10,7 @@ import mlmRoutes from "./routes/mlmRoutes.js";
 import productRoutes from "./routes/productRoutes.js";
 import orderRoutes from "./routes/orderRoutes.js";
 import paymentRoutes from "./routes/paymentRoutes.js";
+import superAdminRoutes from "./routes/superAdminRoutes.js";
 
 dotenv.config();
 
@@ -32,6 +33,7 @@ app.use("/api/mlm", mlmRoutes);
 app.use("/api/products", productRoutes);
 app.use("/api/orders", orderRoutes);
 app.use("/api/payment", paymentRoutes);
+app.use("/api/super-admin", superAdminRoutes);
 
 /* -------------------- Health Check (IMPORTANT) -------------------- */
 app.get("/", (req, res) => {

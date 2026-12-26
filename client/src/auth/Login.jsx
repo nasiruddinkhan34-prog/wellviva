@@ -1,5 +1,13 @@
 import { useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, Link } from "react-router-dom";
+
+const API_BASE = (
+  import.meta.env.VITE_API_BASE_URL ||
+  import.meta.env.VITE_API_URL ||
+  "http://localhost:5000/api"
+).replace(/\/+$/, "");
+
+const TWO_HOURS_MS = 2 * 60 * 60 * 1000;
 
 export default function Login() {
   const navigate = useNavigate();
@@ -13,7 +21,9 @@ export default function Login() {
   const [error, setError] = useState("");
 
   const handleChange = (e) => {
-    setForm({ ...form, [e.target.name]: e.target.value });
+    const { name, value } = e.target;
+    setForm((prev) => ({ ...prev, [name]: value }));
+    if (error) setError("");
   };
 
   const handleSubmit = async (e) => {
@@ -22,39 +32,53 @@ export default function Login() {
     setLoading(true);
 
     try {
-      const res = await fetch("https://wellviva-api.onrender.com/api/auth/login", {
+      const payload = {
+        email: form.email.trim().toLowerCase(),
+        password: form.password,
+      };
+
+      const res = await fetch(`${API_BASE}/auth/login`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(form),
+        body: JSON.stringify(payload),
       });
 
-      const data = await res.json();
+      const contentType = res.headers.get("content-type") || "";
+      const data = contentType.includes("application/json")
+        ? await res.json()
+        : { message: await res.text() };
 
       if (!res.ok) {
-        throw new Error(data.message || "Login failed");
+        throw new Error(data.message || `Login failed (${res.status})`);
       }
 
-      // Save auth
-      localStorage.setItem("token", data.token);
-      localStorage.setItem("user", JSON.stringify(data.user));
+      // Clear any stale localStorage copy and use sessionStorage so closing the tab logs out
+      localStorage.removeItem("token");
+      localStorage.removeItem("user");
 
-      // Role based redirect
+      const expiresAt = data.expiresAt || Date.now() + TWO_HOURS_MS;
+      sessionStorage.setItem("token", data.token);
+      sessionStorage.setItem("user", JSON.stringify(data.user));
+      sessionStorage.setItem("expiresAt", String(expiresAt));
+      sessionStorage.setItem("lastActivity", String(Date.now()));
+
+      // Role-based redirect (supports both mlm_user and distributor)
       if (data.user.role === "admin") {
         navigate("/admin");
-      } else if (data.user.role === "mlm_user") {
+      } else if (data.user.role === "mlm_user" || data.user.role === "distributor") {
         navigate("/mlm");
       } else {
         navigate("/");
       }
     } catch (err) {
-      setError(err.message);
+      setError(err.message || "Login failed");
     } finally {
       setLoading(false);
     }
   };
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-teal-700 to-emerald-600">
+    <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-teal-700 to-emerald-600 px-4">
       <div className="bg-white w-full max-w-md rounded-2xl shadow-2xl p-8">
         <div className="text-center mb-8">
           <h1 className="text-3xl font-extrabold text-teal-700">
@@ -82,6 +106,7 @@ export default function Login() {
               value={form.email}
               onChange={handleChange}
               required
+              autoComplete="email"
               className="mt-1 w-full px-4 py-3 rounded-lg border focus:ring-2 focus:ring-teal-500 focus:outline-none"
               placeholder="you@example.com"
             />
@@ -97,6 +122,7 @@ export default function Login() {
               value={form.password}
               onChange={handleChange}
               required
+              autoComplete="current-password"
               className="mt-1 w-full px-4 py-3 rounded-lg border focus:ring-2 focus:ring-teal-500 focus:outline-none"
               placeholder="••••••••"
             />
@@ -113,12 +139,12 @@ export default function Login() {
 
         <div className="mt-6 text-center text-sm text-gray-600">
           Don’t have an account?{" "}
-          <span
-            onClick={() => navigate("/register")}
-            className="text-teal-600 font-medium cursor-pointer hover:underline"
+          <Link
+            to="/register"
+            className="text-teal-600 font-medium hover:underline"
           >
             Sign up
-          </span>
+          </Link>
         </div>
       </div>
     </div>

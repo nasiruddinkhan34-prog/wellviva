@@ -1,167 +1,218 @@
-import { useEffect, useState } from "react";
-import { useParams } from "react-router-dom";
+import { useState, useEffect } from "react";
+import { useParams, useLocation, useNavigate } from "react-router-dom";
+import { useCart } from "../context/CartContext";
 
-/* -------------------------------------------------------------------------- */
-/*                            Product Detail Page                             */
-/* -------------------------------------------------------------------------- */
+const API_BASE = import.meta.env.VITE_API_URL || "http://localhost:5000/api";
 
-const ProductDetail = () => {
-  const { id } = useParams();
+export default function ProductDetails() {
+  const params = useParams();
+  const slug = params.slug || params.id; // works whether App.jsx uses :slug or :id
+  const location = useLocation();
+  const navigate = useNavigate();
+  const { addToCart } = useCart();
 
-  const [product, setProduct] = useState(null);
-  const [activeImage, setActiveImage] = useState("");
+  const [product, setProduct] = useState(location.state?.product || null);
+  const [selectedImage, setSelectedImage] = useState(null);
   const [loading, setLoading] = useState(true);
-
-  /* -------------------------------------------------------------------------- */
-  /*                               API FETCH                                    */
-  /* -------------------------------------------------------------------------- */
+  const [error, setError] = useState(null);
 
   useEffect(() => {
-    const fetchProduct = async () => {
+    let active = true;
+
+    async function fetchProduct() {
       try {
-        // Replace with real API later
-        const res = await fetch(`/api/products/${id}`);
-        const data = await res.json();
+        setLoading(true);
+        setError(null);
+        const res = await fetch(`${API_BASE}/products/${slug}`);
+        const json = await res.json();
 
-        setProduct(data);
-        setActiveImage(data.images?.[0] || "");
-      } catch (error) {
-        console.error("Failed to load product", error);
+        if (!active) return;
+
+        if (!res.ok || !json.success) {
+          setError(json.message || "Product not found");
+          setProduct(null);
+          return;
+        }
+
+        const p = json.data;
+        const images = Array.isArray(p.images)
+          ? p.images.map((img) => (typeof img === "string" ? img : img.image_url))
+          : [];
+
+        const normalized = {
+          id: p.id,
+          slug: p.slug,
+          name: p.title,
+          price: Number(p.selling_price),
+          mrp: Number(p.mrp),
+          bv: Number(p.bv_points || 0),
+          pv: Number(p.pv_points || 0),
+          stock: Number(p.stock ?? 0),
+          rating: Number(p.rating || 4.5),
+          shortDescription: p.short_description || "",
+          description: p.description || "",
+          specifications:
+            typeof p.specifications === "string"
+              ? JSON.parse(p.specifications || "{}")
+              : p.specifications || {},
+          images,
+          image: images[0] || p.primary_image || "https://placehold.co/400x400?text=Product",
+        };
+
+        setProduct(normalized);
+        setSelectedImage(normalized.image);
+      } catch (err) {
+        if (!active) return;
+        console.error("ProductDetails error:", err);
+        setError("Failed to load product details");
       } finally {
-        setLoading(false);
+        if (active) setLoading(false);
       }
+    }
+
+    if (slug) fetchProduct();
+    return () => {
+      active = false;
     };
+  }, [slug]);
 
-    fetchProduct();
-  }, [id]);
+  if (loading && !product) {
+    return (
+      <div className="max-w-7xl mx-auto px-6 py-20 text-center text-gray-500">
+        Loading product...
+      </div>
+    );
+  }
 
-  /* -------------------------------------------------------------------------- */
-  /*                               UI STATES                                    */
-  /* -------------------------------------------------------------------------- */
+  if (error || !product) {
+    return (
+      <div className="max-w-7xl mx-auto px-6 py-20 text-center">
+        <p className="text-xl text-gray-700 mb-6">{error || "Product not found"}</p>
+        <button
+          onClick={() => navigate("/")}
+          className="bg-teal-600 text-white px-6 py-3 rounded-xl font-semibold hover:bg-teal-700 transition"
+        >
+          Back to Home
+        </button>
+      </div>
+    );
+  }
 
-  if (loading) return <div className="pd-loading">Loading product...</div>;
-  if (!product) return <div className="pd-error">Product not found</div>;
-
-  /* -------------------------------------------------------------------------- */
-  /*                                   JSX                                      */
-  /* -------------------------------------------------------------------------- */
+  const gallery = product.images?.length ? product.images : [product.image];
+  const activeImg = selectedImage || gallery[0];
+  const showMrp = product.mrp > product.price;
+  const specs = Object.entries(product.specifications || {});
 
   return (
-    <div className="product-detail-container">
-      {/* ===================== TOP SECTION ===================== */}
-      <div className="product-top">
-        {/* ---------- IMAGE GALLERY ---------- */}
-        <div className="product-gallery">
-          <img
-            src={activeImage}
-            alt={product.name}
-            className="main-image"
-          />
+    <div className="max-w-7xl mx-auto px-6 py-12">
+      <button
+        onClick={() => navigate(-1)}
+        className="text-sm text-teal-700 hover:underline mb-6 inline-block"
+      >
+        ← Back
+      </button>
 
-          <div className="thumbnail-row">
-            {product.images?.map((img, index) => (
-              <img
-                key={index}
-                src={img}
-                alt="thumbnail"
-                className={`thumbnail ${
-                  activeImage === img ? "active" : ""
-                }`}
-                onClick={() => setActiveImage(img)}
-              />
-            ))}
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-12 bg-white rounded-2xl shadow-sm p-6 md:p-10">
+        {/* Image Gallery */}
+        <div>
+          <div className="bg-gray-100 rounded-2xl h-96 flex items-center justify-center overflow-hidden">
+            <img
+              src={activeImg}
+              alt={product.name}
+              className="h-full w-full object-contain p-4"
+            />
           </div>
+          {gallery.length > 1 && (
+            <div className="mt-4 flex gap-3 overflow-x-auto">
+              {gallery.map((img, i) => (
+                <button
+                  key={i}
+                  onClick={() => setSelectedImage(img)}
+                  className={`w-20 h-20 rounded-xl border-2 overflow-hidden shrink-0 ${
+                    activeImg === img ? "border-teal-600" : "border-gray-200"
+                  }`}
+                >
+                  <img src={img} alt="" className="w-full h-full object-cover" />
+                </button>
+              ))}
+            </div>
+          )}
         </div>
 
-        {/* ---------- PRODUCT INFO ---------- */}
-        <div className="product-info">
-          <h1 className="product-title">{product.name}</h1>
+        {/* Product Info */}
+        <div>
+          <h1 className="text-3xl font-bold text-gray-900">{product.name}</h1>
 
-          <div className="rating-row">
-            <span className="rating">⭐ {product.rating}</span>
-            <span className="review-count">
-              ({product.reviews.length} Reviews)
+          <div className="mt-3 flex items-center gap-3">
+            <span className="text-amber-600 font-semibold">
+              ★ {product.rating.toFixed(1)}
+            </span>
+            <span className="text-gray-400">|</span>
+            <span className={product.stock > 0 ? "text-green-600 text-sm" : "text-red-600 text-sm"}>
+              {product.stock > 0 ? `In Stock (${product.stock})` : "Out of Stock"}
             </span>
           </div>
 
-          <div className="price-section">
-            <span className="price">₹{product.price}</span>
-            {product.mrp && (
-              <span className="mrp">₹{product.mrp}</span>
+          <div className="mt-5 flex items-baseline gap-3">
+            <span className="text-3xl font-bold text-teal-700">₹{product.price}</span>
+            {showMrp && (
+              <span className="text-lg text-gray-400 line-through">₹{product.mrp}</span>
             )}
           </div>
 
-          {/* MLM POINTS */}
-          <div className="mlm-points">
-            <strong>BV:</strong> {product.bv} |
-            <strong> PV:</strong> {product.pv}
-          </div>
+          {(product.bv > 0 || product.pv > 0) && (
+            <div className="mt-3 flex gap-2">
+              {product.bv > 0 && (
+                <span className="bg-teal-50 border border-teal-200 text-teal-800 text-xs font-medium px-3 py-1 rounded-full">
+                  {product.bv} BV
+                </span>
+              )}
+              {product.pv > 0 && (
+                <span className="bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-medium px-3 py-1 rounded-full">
+                  {product.pv} PV
+                </span>
+              )}
+            </div>
+          )}
 
-          <p className="short-description">
-            {product.shortDescription}
-          </p>
+          {product.shortDescription && (
+            <p className="mt-5 text-gray-600">{product.shortDescription}</p>
+          )}
 
-          {/* CTA */}
-          <div className="cta-buttons">
-            <button className="btn primary">Add to Cart</button>
-            <button className="btn secondary">Buy Now</button>
-          </div>
+          <button
+            disabled={product.stock <= 0}
+            onClick={() => addToCart(product)}
+            className={`mt-8 w-full md:w-auto px-10 py-4 rounded-xl font-semibold transition ${
+              product.stock <= 0
+                ? "bg-gray-300 text-gray-600 cursor-not-allowed"
+                : "bg-teal-600 text-white hover:bg-teal-700"
+            }`}
+          >
+            {product.stock > 0 ? "Add to Cart" : "Out of Stock"}
+          </button>
+
+          {product.description && (
+            <div className="mt-8 border-t pt-6">
+              <h2 className="text-lg font-semibold text-gray-800 mb-2">Description</h2>
+              <p className="text-gray-600 leading-relaxed">{product.description}</p>
+            </div>
+          )}
+
+          {specs.length > 0 && (
+            <div className="mt-6 border-t pt-6">
+              <h2 className="text-lg font-semibold text-gray-800 mb-3">Specifications</h2>
+              <dl className="grid grid-cols-2 gap-y-2 gap-x-4 text-sm">
+                {specs.map(([key, value]) => (
+                  <div key={key} className="contents">
+                    <dt className="text-gray-500 font-medium">{key}</dt>
+                    <dd className="text-gray-800">{String(value)}</dd>
+                  </div>
+                ))}
+              </dl>
+            </div>
+          )}
         </div>
       </div>
-
-      {/* ===================== DESCRIPTION ===================== */}
-      <section className="product-section">
-        <h2>Description</h2>
-        <p>{product.description}</p>
-      </section>
-
-      {/* ===================== SPECIFICATIONS ===================== */}
-      <section className="product-section">
-        <h2>Specifications</h2>
-        <table className="spec-table">
-          <tbody>
-            {Object.entries(product.specifications || {}).map(
-              ([key, value]) => (
-                <tr key={key}>
-                  <td className="spec-key">{key}</td>
-                  <td className="spec-value">{value}</td>
-                </tr>
-              )
-            )}
-          </tbody>
-        </table>
-      </section>
-
-      {/* ===================== REVIEWS ===================== */}
-      <section className="product-section">
-        <h2>Customer Reviews</h2>
-
-        {product.reviews.length === 0 && (
-          <p>No reviews yet.</p>
-        )}
-
-        {product.reviews.map((review, index) => (
-          <div key={index} className="review-card">
-            <div className="review-header">
-              <strong>{review.user}</strong>
-              <span>⭐ {review.rating}</span>
-            </div>
-            <p>{review.comment}</p>
-          </div>
-        ))}
-      </section>
-
-      {/* ===================== MLM COMMISSION ===================== */}
-      <section className="product-section highlight">
-        <h2>MLM Earnings</h2>
-        <ul>
-          <li>Direct Referral: ₹{product.commission.direct}</li>
-          <li>Level Income: ₹{product.commission.level}</li>
-          <li>Repurchase Income: ₹{product.commission.repurchase}</li>
-        </ul>
-      </section>
     </div>
   );
-};
-
-export default ProductDetail;
+}
