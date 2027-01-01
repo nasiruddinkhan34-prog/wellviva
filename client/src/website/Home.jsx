@@ -6,9 +6,9 @@ function resolveApiBase() {
   const raw = (
     import.meta.env.VITE_API_BASE_URL ||
     import.meta.env.VITE_API_URL ||
-    "http://localhost:5000/api"
+    // "http://localhost:5000/api"||
+    "https://mywellviva.com/api"
   )
-  console.log(raw)
     .trim()
     .replace(/\/+$/, "");
 
